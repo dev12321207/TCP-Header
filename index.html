@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TCP Header Fields — A Student's Guide</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg:        #0a0e1a;
+      --surface:   #111828;
+      --surface2:  #1a2236;
+      --border:    #1e2d47;
+      --accent:    #00d4ff;
+      --accent2:   #ff6b35;
+      --accent3:   #7c3aed;
+      --green:     #00ff9d;
+      --yellow:    #ffd600;
+      --red:       #ff4757;
+      --text:      #e8edf5;
+      --muted:     #7a8ba0;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Lora', serif;
+      font-size: 17px;
+      line-height: 1.8;
+      overflow-x: hidden;
+    }
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.5;
+    }
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      background: rgba(10,14,26,0.9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      display: flex;
+      align-items: center;
+      height: 56px;
+    }
+    .nav-logo {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.82rem;
+      color: var(--accent);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-right: auto;
+    }
+    .nav-links { display: flex; }
+    .nav-link {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-decoration: none;
+      padding: 0 1rem;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      letter-spacing: 0.05em;
+      transition: color 0.2s;
+      border-left: 1px solid var(--border);
+    }
+    .nav-link:hover { color: var(--accent); }
+    .progress-bar {
+      position: fixed;
+      top: 56px; left: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--accent), var(--accent3));
+      width: 0%;
+      transition: width 0.1s;
+      z-index: 101;
+    }
+    .hero {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 4rem 2rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero-grid {
+      position: absolute; inset: 0;
+      background-image:
+        linear-gradient(rgba(0,212,255,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,255,0.04) 1px, transparent 1px);
+      background-size: 48px 48px;
+      animation: gridDrift 20s linear infinite;
+    }
+    @keyframes gridDrift { 0%{transform:translateY(0)} 100%{transform:translateY(48px)} }
+    .hero-glow {
+      position: absolute;
+      width: 600px; height: 600px;
+      background: radial-gradient(circle, rgba(0,212,255,0.12) 0%, transparent 70%);
+      top: 50%; left: 50%;
+      transform: translate(-50%,-50%);
+      animation: pulse 4s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%,100%{opacity:.6;transform:translate(-50%,-50%) scale(1)}
+      50%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}
+    }
+    .hero-badge {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.75rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      padding: 0.35rem 1rem;
+      border-radius: 2rem;
+      margin-bottom: 2rem;
+      position: relative;
+      animation: fadeUp 0.8s ease both;
+    }
+    .hero h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(2.5rem, 7vw, 5.5rem);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      position: relative;
+      animation: fadeUp 0.8s 0.15s ease both;
+    }
+    .hero h1 span {
+      background: linear-gradient(135deg, var(--accent), var(--accent3));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .hero-sub {
+      margin-top: 1.5rem;
+      font-size: 1.1rem;
+      color: var(--muted);
+      max-width: 560px;
+      position: relative;
+      animation: fadeUp 0.8s 0.3s ease both;
+    }
+    .hero-scroll {
+      margin-top: 3rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      color: var(--muted);
+      font-family: 'DM Mono', monospace;
+      font-size: 0.8rem;
+      letter-spacing: 0.1em;
+      position: relative;
+      animation: fadeUp 0.8s 0.5s ease both;
+    }
+    .scroll-arrow {
+      width: 32px; height: 32px;
+      border: 1px solid var(--border);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      animation: bounce 2s ease-in-out infinite;
+    }
+    @keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(6px)} }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(24px)} to{opacity:1;transform:translateY(0)} }
+    .container { max-width: 900px; margin: 0 auto; padding: 0 2rem; position: relative; z-index: 1; }
+    section { padding: 5rem 0; }
+    .section-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 0.75rem;
+    }
+    .section-title {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(1.8rem, 4vw, 2.6rem);
+      font-weight: 700;
+      line-height: 1.15;
+      margin-bottom: 1.5rem;
+    }
+    .intro-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2.5rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .intro-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--accent), var(--accent3), var(--green));
+    }
+    .analogy-box {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--yellow);
+      border-radius: 8px;
+      padding: 1.25rem 1.5rem;
+      margin-top: 1.5rem;
+      font-style: italic;
+      color: var(--muted);
+    }
+    .analogy-box strong { color: var(--yellow); font-style: normal; }
+    .diagram-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2.5rem;
+    }
+    .diagram-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 1.5rem;
+    }
+    .packet-diagram {
+      display: flex;
+      flex-direction: column;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.78rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .packet-row {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .packet-row:last-child { border-bottom: none; }
+    .packet-row:hover { background: rgba(0,212,255,0.05); }
+    .bit-range {
+      background: var(--surface2);
+      border-right: 1px solid var(--border);
+      padding: 0.75rem 1rem;
+      color: var(--muted);
+      min-width: 90px;
+      display: flex;
+      align-items: center;
+      font-size: 0.7rem;
+    }
+    .field-blocks { display: flex; flex: 1; }
+    .field-block {
+      border-right: 1px solid var(--border);
+      padding: 0.75rem 1rem;
+      display: flex; align-items: center; justify-content: center;
+      text-align: center;
+      font-size: 0.75rem;
+      font-weight: 500;
+    }
+    .field-block:last-child { border-right: none; }
+    .fb-src    { flex:1; color:var(--accent); }
+    .fb-dst    { flex:1; color:var(--accent2); }
+    .fb-seq    { flex:2; color:var(--green); }
+    .fb-ack    { flex:2; color:var(--yellow); }
+    .fb-doff   { flex:0.5; color:var(--accent3); }
+    .fb-resv   { flex:0.5; color:var(--muted); }
+    .fb-flags  { flex:0.75; color:var(--red); }
+    .fb-win    { flex:1; color:var(--accent); }
+    .fb-chk    { flex:1; color:var(--green); }
+    .fb-urg    { flex:1; color:var(--yellow); }
+    .fb-opt    { flex:3; color:var(--muted); background:repeating-linear-gradient(45deg,transparent,transparent 4px,rgba(255,255,255,0.02) 4px,rgba(255,255,255,0.02) 8px); }
+    .diagram-note { margin-top:1rem; font-family:'DM Mono',monospace; font-size:0.72rem; color:var(--muted); text-align:center; }
+    .fields-grid { display:flex; flex-direction:column; gap:1.5rem; }
+    .field-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      opacity: 0;
+      transform: translateY(30px);
+      transition: opacity 0.5s ease, transform 0.5s ease, box-shadow 0.2s;
+    }
+    .field-card.visible { opacity:1; transform:translateY(0); }
+    .field-card:hover { transform:translateY(-3px); box-shadow:0 12px 40px rgba(0,0,0,0.4); }
+    .field-card.visible:hover { transform:translateY(-3px); }
+    .field-header {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 1.25rem 1.5rem;
+      cursor: pointer;
+      user-select: none;
+    }
+    .field-number {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.7rem;
+      font-weight: 500;
+      color: var(--bg);
+      background: var(--accent);
+      padding: 0.2rem 0.6rem;
+      border-radius: 4px;
+      min-width: 32px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .field-name { font-family:'Syne',sans-serif; font-size:1.05rem; font-weight:700; flex:1; }
+    .field-bits { font-family:'DM Mono',monospace; font-size:0.75rem; color:var(--muted); background:var(--surface2); padding:0.25rem 0.75rem; border-radius:4px; }
+    .field-chevron { color:var(--muted); transition:transform 0.3s; font-size:0.9rem; }
+    .field-card.expanded .field-chevron { transform:rotate(180deg); }
+    .field-body { display:none; padding:0 1.5rem 1.5rem; border-top:1px solid var(--border); }
+    .field-card.expanded .field-body { display:block; }
+    .field-desc { padding-top:1.25rem; color:var(--text); line-height:1.85; }
+    .field-analogy {
+      margin-top: 1rem;
+      background: var(--surface2);
+      border-left: 3px solid;
+      border-radius: 0 8px 8px 0;
+      padding: 1rem 1.25rem;
+      font-style: italic;
+      font-size: 0.95rem;
+      color: var(--muted);
+    }
+    .field-analogy strong { font-style:normal; }
+    .field-example {
+      margin-top: 1rem;
+      background: #0d1117;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 1.25rem;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--green);
+    }
+    .field-example .label {
+      color: var(--muted);
+      display: block;
+      margin-bottom: 0.4rem;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+    .flags-table { width:100%; border-collapse:collapse; margin-top:1rem; font-size:0.88rem; }
+    .flags-table th {
+      font-family:'DM Mono',monospace; font-size:0.72rem; text-transform:uppercase; letter-spacing:0.1em;
+      color:var(--muted); padding:0.6rem 1rem; text-align:left; border-bottom:1px solid var(--border);
+    }
+    .flags-table td { padding:0.65rem 1rem; border-bottom:1px solid rgba(255,255,255,0.04); vertical-align:top; }
+    .flag-name { font-family:'DM Mono',monospace; font-weight:500; font-size:0.9rem; }
+    .flag-full { color:var(--muted); font-size:0.82rem; }
+    .quiz-section { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:2.5rem; }
+    .quiz-question { background:var(--surface2); border:1px solid var(--border); border-radius:12px; padding:1.5rem; margin-bottom:1.5rem; }
+    .quiz-q { font-family:'Syne',sans-serif; font-weight:600; font-size:1rem; margin-bottom:1rem; line-height:1.4; }
+    .quiz-q span { font-family:'DM Mono',monospace; color:var(--accent); font-size:0.8rem; font-weight:400; display:block; margin-bottom:0.4rem; text-transform:uppercase; letter-spacing:0.1em; }
+    .quiz-options { display:flex; flex-direction:column; gap:0.6rem; }
+    .quiz-option {
+      background:var(--bg); border:1px solid var(--border); border-radius:8px;
+      padding:0.75rem 1.1rem; cursor:pointer; transition:all 0.2s; font-size:0.93rem;
+      text-align:left; color:var(--text); font-family:'Lora',serif;
+    }
+    .quiz-option:hover { border-color:var(--accent); background:rgba(0,212,255,0.05); }
+    .quiz-option.correct { border-color:var(--green); background:rgba(0,255,157,0.1); color:var(--green); }
+    .quiz-option.wrong   { border-color:var(--red);   background:rgba(255,71,87,0.1);  color:var(--red); }
+    .quiz-feedback { margin-top:0.75rem; font-size:0.88rem; min-height:1.4em; font-style:italic; color:var(--muted); }
+    .quiz-score { text-align:center; font-family:'Syne',sans-serif; font-size:1.5rem; font-weight:700; margin-top:1.5rem; display:none; }
+    .quiz-reset {
+      display:block; margin:1rem auto 0; padding:0.75rem 2rem;
+      background:transparent; border:1px solid var(--accent); color:var(--accent);
+      border-radius:8px; cursor:pointer; font-family:'DM Mono',monospace; font-size:0.85rem;
+      letter-spacing:0.1em; transition:all 0.2s;
+    }
+    .quiz-reset:hover { background:var(--accent); color:var(--bg); }
+    .summary-table { width:100%; border-collapse:collapse; font-size:0.88rem; }
+    .summary-table th {
+      font-family:'DM Mono',monospace; font-size:0.72rem; text-transform:uppercase; letter-spacing:0.1em;
+      color:var(--muted); padding:0.8rem 1.1rem; text-align:left; border-bottom:1px solid var(--border); background:var(--surface2);
+    }
+    .summary-table td { padding:0.8rem 1.1rem; border-bottom:1px solid rgba(255,255,255,0.04); vertical-align:middle; }
+    .summary-table tr:last-child td { border-bottom:none; }
+    .summary-table tr:hover td { background:rgba(255,255,255,0.02); }
+    .dot { width:10px; height:10px; border-radius:50%; display:inline-block; margin-right:8px; }
+    footer { text-align:center; padding:3rem 2rem; border-top:1px solid var(--border); color:var(--muted); font-family:'DM Mono',monospace; font-size:0.78rem; letter-spacing:0.08em; }
+    @media(max-width:640px){ .nav-links{display:none} .field-header{flex-wrap:wrap;gap:.6rem} .bit-range{min-width:70px} }
+  </style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-logo">TCP // Header Fields</div>
+  <div class="nav-links">
+    <a class="nav-link" href="#what-is-tcp">What is TCP?</a>
+    <a class="nav-link" href="#diagram">Diagram</a>
+    <a class="nav-link" href="#fields">Fields</a>
+    <a class="nav-link" href="#quiz">Quiz</a>
+    <a class="nav-link" href="#summary">Summary</a>
+  </div>
+</nav>
+<div class="progress-bar" id="progressBar"></div>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-grid"></div>
+  <div class="hero-glow"></div>
+  <div class="hero-badge">Computer Networks — Student Study Guide</div>
+  <h1>TCP Header<br /><span>Field Information</span></h1>
+  <p class="hero-sub">A clear, simple, and detailed guide for students — broken down field by field with real analogies and interactive examples.</p>
+  <div class="hero-scroll">
+    <div class="scroll-arrow">▼</div>
+    SCROLL TO START LEARNING
+  </div>
+</div>
+
+<!-- WHAT IS TCP -->
+<section id="what-is-tcp" style="padding-top:7rem;">
+  <div class="container">
+    <div class="section-label">Chapter 01</div>
+    <h2 class="section-title">What is TCP?</h2>
+    <div class="intro-card">
+      <p><strong>TCP</strong> stands for <strong>Transmission Control Protocol</strong>. It is one of the most important protocols used on the Internet. When you visit a website, send an email, or download a file, TCP is likely working behind the scenes to make sure your data arrives correctly and completely.</p>
+      <br />
+      <p>TCP breaks large data into small pieces called <strong>segments</strong>. Each segment is wrapped in a <strong>TCP header</strong> — a block of special control information attached at the front. The receiving computer reads this header to know <em>what to do</em> with the data inside.</p>
+      <br />
+      <p>TCP provides three key guarantees: <strong>reliable delivery</strong> (data always arrives), <strong>ordered delivery</strong> (arrives in the right sequence), and <strong>error checking</strong> (corrupted data is detected and resent).</p>
+      <div class="analogy-box">
+        <strong>📦 Think of it like a delivery envelope:</strong><br />
+        The <em>TCP header</em> is like the label on a parcel — it contains the sender's address, receiver's address, a parcel number, and special instructions. The actual data you want to send is what's <em>inside</em> the parcel.
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- DIAGRAM -->
+<section id="diagram">
+  <div class="container">
+    <div class="section-label">Chapter 02</div>
+    <h2 class="section-title">The TCP Header — At a Glance</h2>
+    <div class="diagram-section">
+      <div class="diagram-title">TCP Segment Header Structure — click any row to jump to that field ↓</div>
+      <div class="packet-diagram">
+        <div class="packet-row" data-target="field-1">
+          <div class="bit-range">Bits 0–31</div>
+          <div class="field-blocks">
+            <div class="field-block fb-src">Source Port (16 bits)</div>
+            <div class="field-block fb-dst">Destination Port (16 bits)</div>
+          </div>
+        </div>
+        <div class="packet-row" data-target="field-3">
+          <div class="bit-range">Bits 32–63</div>
+          <div class="field-blocks">
+            <div class="field-block fb-seq">Sequence Number (32 bits)</div>
+          </div>
+        </div>
+        <div class="packet-row" data-target="field-4">
+          <div class="bit-range">Bits 64–95</div>
+          <div class="field-blocks">
+            <div class="field-block fb-ack">Acknowledgment Number (32 bits)</div>
+          </div>
+        </div>
+        <div class="packet-row" data-target="field-5">
+          <div class="bit-range">Bits 96–127</div>
+          <div class="field-blocks">
+            <div class="field-block fb-doff">Data Offset (4)</div>
+            <div class="field-block fb-resv">Resv (3)</div>
+            <div class="field-block fb-flags">Flags (9)</div>
+            <div class="field-block fb-win">Window Size (16 bits)</div>
+          </div>
+        </div>
+        <div class="packet-row" data-target="field-8">
+          <div class="bit-range">Bits 128–159</div>
+          <div class="field-blocks">
+            <div class="field-block fb-chk">Checksum (16 bits)</div>
+            <div class="field-block fb-urg">Urgent Pointer (16 bits)</div>
+          </div>
+        </div>
+        <div class="packet-row" data-target="field-10">
+          <div class="bit-range">Variable</div>
+          <div class="field-blocks">
+            <div class="field-block fb-opt">Options (0–320 bits) + Padding</div>
+          </div>
+        </div>
+      </div>
+      <div class="diagram-note">Each row = 32 bits wide &nbsp;|&nbsp; Standard header (no options) = 20 bytes = 160 bits</div>
+    </div>
+  </div>
+</section>
+
+<!-- FIELDS -->
+<section id="fields">
+  <div class="container">
+    <div class="section-label">Chapter 03</div>
+    <h2 class="section-title">Every Field — Explained Simply</h2>
+    <div class="fields-grid" id="fieldsGrid">
+
+      <!-- 01 Source Port -->
+      <div class="field-card" id="field-1">
+        <div class="field-header" onclick="toggleField(this)">
+          <div class="field-number" style="background:var(--accent)">01</div>
+          <div class="field-name" style="color:var(--accent)">Source Port</div>
+          <div class="field-bits">16 bits</div>
+          <div class="field-chevron">▼</div>
+        </div>
+        <div class="field-body">
+          <div class="field-desc">
+            The <strong>Source Port</strong> identifies which application or process on the <em>sender's computer</em> is sending the data. Ports are like numbered doors — each application gets its own door number. Port numbers range from <strong>0 to 65,535</strong>. Numbers below 1024 are called "well-known ports" and are reserved for standard services like web browsing and email.
+          </div>
+          <div class="field-analogy" style="border-left-color:var(--accent)">
+            <strong>🏠 Analogy:</strong> Imagine your computer is an apartment building. The Source Port is your <em>apartment number</em>. When you send a letter, the receiver knows exactly which apartment it came from so they can reply to the right place.
+          </div>
+          <div class="field-example">
+            <span class="label">Common Well-Known Ports</span>
+            Port 80  → HTTP  (web browsing — unencrypted)<br />
+            Port 443 → HTTPS (secure web browsing)<br />
+            Port 25  → SMTP  (sending email)<br />
+            Port 21  → FTP   (file transfer protocol)<br />
+            Port 22  → SSH   (secure shell / remote login)
+          </div>
+        </div>
+      </div>
+
+      <!-- 02 Destination Port -->
+      <div class="field-card" id="field-2">
+        <div class="field-header" onclick="toggleField(this)">
+          <div class="field-number" style="background:var(--accent2)">02</div>
+          <div class="field-name" style="color:var(--accent2)">Destination Port</div>
+          <div class="field-bits">16 bits</div>
+          <div class="field-chevron">▼</div>
+        </div>
+        <div class="field-body">
+          <div class="field-desc">
+            The <strong>Destination Port</strong> tells the <em>receiving computer</em> which application should handle this incoming data. When the data arrives, the operating system reads this number and hands the data off to the correct running program. Together, Source Port + Destination Port uniquely identify a connection between two applications.
+          </div>
+          <div class="field-analogy" style="border-left-color:var(--accent2)">
+            <strong>🏠 Analogy:</strong> If the Source Port is <em>your</em> apartment number, the Destination Port is the <em>receiver's</em> apartment number. The postal service (the operating system) uses it to deliver the letter to the right flat in the building.
+          </div>
+          <div class="field-example">
+            <span class="label">Real-World Example — Opening a Website</span>
+            Your browser picks a random Source Port (e.g., 54321)<br />
+            Destination Port = 443  (HTTPS on the web server)<br />
+            The web server listens on port 443 and responds<br />
+            Response comes back to your Source Port 54321
+          </div>
+        </div>
+      </div>
+
+      <!-- 03 Sequence Number -->
+      <div class="field-card" id="field-3">
+        <div class="field-header" onclick="toggleField(this)">
+          <div class="field-number" style="background:var(--green);color:#000">03</div>
+          <div class="field-name" style="color:var(--green)">Sequence Number</div>
+          <div class="field-bits">32 bits</div>
+          <div class="field-chevron">▼</div>
+        </div>
+        <div class="field-body">
+          <div class="field-desc">
+            TCP splits large data into many small segments and sends them across the network. The <strong>Sequence Number</strong> is a serial number that identifies the first byte of data in this particular segment. This allows the receiver to reassemble all pieces in the correct order — even if they arrive out of order due to different network paths.
+            <br /><br />
+            At the start of a connection, a random <em>Initial Sequence Number (ISN)</em> is chosen for security reasons.
+          </div>
+          <div class="field-analogy" style="border-left-color:var(--green)">
+            <strong>📚 Analogy:</strong> Imagine tearing a 100-page book into single pages and mailing each page separately. The Sequence Number is like writing the <em>page number</em> on each page. Even if the pages arrive in random order (page 7, then page 3, then page 1...), the reader can sort them using the numbers.
+          </div>
+          <div class="field-example">
+            <span class="label">Example — Sending 3000 bytes of data</span>
+            Segment 1: bytes 1–1000    → Sequence Number = 1<br />
+            Segment 2: bytes 1001–2000 → Sequence Number = 1001<br />
+            Segment 3: bytes 2001–3000 → Sequence Number = 2001<br />
+            Receiver reorders them using these numbers
+          </div>
+        </div>
+      </div>
+
+      <!-- 04 Acknowledgment Number -->
+      <div class="field-card" id="field-4">
+        <div class="field-header" onclick="toggleField(this)">
+          <div class="field-number" style="background:var(--yellow);color:#000">04</div>
+          <div class="field-name" style="color:var(--yellow)">Acknowledgment Number</div>
+          <div class="field-bits">32 bits</div>
+          <div class="field-chevron">▼</div>
+        </div>
+        <div class="field-body">
+          <div class="field-desc">
+            When a receiver gets a segment, it sends back a confirmation called an <strong>ACK</strong>. The Acknowledgment Number is included in this reply and tells the sender: <em>"I have successfully received all bytes up to byte X. Please send byte X+1 next."</em>
+            <br /><br />
+            This field is only meaningful (active) when the <strong>ACK flag bit</strong> is set to 1. This is how TCP guarantees reliable delivery — if no ACK comes back, the sender retransmits.
+          </div>
+          <div class="field-analogy" style="border-left-color:var(--yellow)">
+            <strong>📬 Analogy:</strong> You mail 10 pages of a document. Your friend replies: <em>"Got pages 1–10! Now send page 11."</em> The number "11" in that reply is the Acknowledgment Number — it tells you exactly what to send next.
+          </div>
+          <div class="field-example">
+            <span class="label">How ACK Works</span>
+            Sender → sends Seq No=1, carrying 1000 bytes<br />
+            Receiver → replies: ACK No=1001<br />
+            (meaning: "Got all bytes up to 1000. Send from 1001.")<br />
+            If no ACK received → sender waits, then retransmits
+          </div>
+        </div>
+      </div>
+
+      <!-- 05 Data Offset -->
+      <div class="field-card" id="field-5">
+        <div class="field-header" onclick="toggleField(this)">
+          <div class="field-number" style="background:var(--accent3)">05</div>
+          <div class="field-name" style="color:var(--accent3)">Data Offset (Header Length)</div>
+          <div class="field-bits">4 bits</div>
+          <div class="field-chevron">▼</div>
+        </div>
+        <div class="field-body">
+          <div class="field-desc">
+            This field tells the receiver <strong>where the actual data begins</strong> — in other words, how long the TCP header itself is. It is measured in <em>32-bit words</em> (groups of 4 bytes).
+            <br /><br />
+            A minimum value of <strong>5</strong> means the header is 5 × 4 = <strong>20 bytes</strong> (no options present). The maximum value is <strong>15</strong>, meaning the header can be up to 15 × 4 = <strong>60 bytes</strong> when options are used.
+          </div>
+          <div class="field-analogy" style="border-left-color:var(--accent3)">
+            <strong>📄 Analogy:</strong> Think of a book with a preface. The Data Offset is like saying: <em>"The actual content starts on page 6 — everything before that is instructions and cover pages."</em> It tells the reader exactly where to start reading the real data.
+          </div>
+          <div class="field-example">
+            <span class="label">Calculation Examples</span>
+            Data Offset = 5 → 5 × 4 bytes = 20 bytes  (no options)<br />
+            Data Offset = 6 → 6 × 4 bytes = 24 bytes  (4 bytes of options)<br />
+            Data Offset = 8 → 8 × 4 bytes = 32 bytes  (12 bytes of options)<br />
+            Data Offset =15 → 60 bytes    (maximum header size)
+          </div>
+        </div>
+      </div>
+
+      <!-- 06 Reserved -->
+      <div class="field-card" id="field-6">
+        <div class="field-header" onclick="toggleField(this)">
+          <div class="field-number" style="background:var(--muted)">06</div>
+          <div class="field-name" style="color:var(--muted)">Reserved</div>
+          <div class="field-bits">3 bits</div>
+          <div class="field-chevron">▼</div>
+        </div>
+        <div class="field-body">
+          <div class="field-desc">
+            These 3 bits are <strong>set aside for future use</strong>. According to the TCP specification, they must always be set to <strong>0</strong> and must be ignored by receivers. The engineers who designed TCP left this space in case new features were needed later without redesigning the entire header.
+          </div>
+          <div class="field-analogy" style="border-left-color:var(--muted)">
+            <strong>🔧 Analogy:</strong> Like leaving blank lines in an official form for information that hasn't been decided yet — always keep them empty (zero) unless a future update specifies otherwise.
+          </div>
+        </div>
+      </div>
+
+      <!-- 07 Control Flags -->
+      <div class="field-card" id="field-7">
+        <div class="field-header" onclick="toggleField(this)">
+          <div class="field-number" style="background:var(--red)">07</div>
+          <div class="field-name" style="color:var(--red)">Control Flags</div>
+          <div class="field-bits">9 bits</div>
+          <div class="field-chevron">▼</div>
+        </div>
+        <div class="field-body">
+          <div class="field-desc">
+            This is one of the most important fields! The <strong>Flags</strong> (also called Control Bits) are 9 individual ON/OFF switches. Each bit can be either <strong>1 (ON)</strong> or <strong>0 (OFF)</strong>. Different combinations of flags tell both sides what type of segment this is and what action should happen next.
+          </div>
+          <div class="field-analogy" style="border-left-color:var(--red)">
+            <strong>🚦 Analogy:</strong> Think of each flag like a signal light or a switch. The combination of which switches are ON tells the other computer what's happening — just like a combination of traffic lights controls the flow of vehicles at an intersection.
+          </div>
+          <table class="flags-table">
+            <tr><th>Flag</th><th>Full Name</th><th>What it means</th></tr>
+            <tr>
+              <td><span class="flag-name" style="color:var(--accent2)">URG</span></td>
+              <td class="flag-full">Urgent</td>
+              <td>This segment contains urgent data — process it immediately, before other data in the buffer.</td>
+            </tr>
+            <tr>
+              <td><span class="flag-name" style="color:var(--green)">ACK</span></td>
+              <td class="flag-full">Acknowledgment</td>
+              <td>The Acknowledgment Number field is valid. Used to confirm that data was received.</td>
+            </tr>
+            <tr>
+              <td><span class="flag-name" style="color:var(--yellow)">PSH</span></td>
+              <td class="flag-full">Push</td>
+              <td>Push this data to the application right away — don't wait for the buffer to fill up.</td>
+            </tr>
+            <tr>
+              <td><span class="flag-name" style="color:var(--red)">RST</span></td>
+              <td class="flag-full">Reset</td>
+              <td>An error occurred — abort (reset) this connection immediately.</td>
+            </tr>
+            <tr>
+              <td><span class="flag-name" style="color:var(--accent2)">SYN</span></td>
+              <td class="flag-full">Synchronize</td>
+              <td>Used to initiate a new connection. Sent during the TCP 3-way handshake.</td>
+            </tr>
+            <tr>
+              <td><span class="flag-name" style="color:var(--accent3)">FIN</span></td>
+              <td class="flag-full">Finish</td>
+              <td>The sender has finished sending data and wants to close the connection gracefully.</td>
+            </tr>
+            <tr>
+              <td><span class="flag-name" style="color:var(--muted)">ECE</span></td>
+              <td class="flag-full">ECN-Echo</td>
+              <td>Signals that congestion was experienced in the network (used with CWR).</td>
+            </tr>
+            <tr>
+              <td><span class="flag-name" style="color:var(--muted)">CWR</span></td>
+              <td class="flag-full">Congestion Window Reduced</td>
+              <td>Tells the receiver that the sender has reduced its send rate due to congestion.</td>
+            </tr>
+            <tr>
+              <td><span class="flag-name" style="color:var(--muted)">NS</span></td>
+              <td class="flag-full">Nonce Sum</td>
+              <td>Used for ECN protection against accidental or malicious concealment of packets (rarely used).</td>
+            </tr>
+          </table>
+          <div class="field-example">
+            <span class="label">The Famous 3-Way Handshake (how a connection starts)</span>
+            Step 1: Client → Server  |  SYN=1           "Hello! I want to connect."<br />
+            Step 2: Server → Client  |  SYN=1, ACK=1    "Hello back! I accept."<br />
+            Step 3: Client → Server  |  ACK=1            "Great! Connection established."<br /><br />
+            After this handshake, data transfer begins. ✓
+          </div>
+        </div>
+      </div>
+
+      <!-- 08 Window Size -->
+      <div class="field-card" id="field-8">
+        <div class="field-header" onclick="toggleField(this)">
+          <div class="field-number" style="background:var(--accent)">08</div>
+          <div class="field-name" style="color:var(--accent)">Window Size</div>
+          <div class="field-bits">16 bits</div>
+          <div class="field-chevron">▼</div>
+        </div>
+        <div class="field-body">
+          <div class="field-desc">
+            The <strong>Window Size</strong> implements <em>flow control</em>. It tells the sender how many bytes the receiver can accept right now — before needing an acknowledgment. This prevents a fast sender from flooding a slow receiver with more data than it can handle, which would cause data loss.
+            <br /><br />
+            The value ranges from <strong>0 to 65,535 bytes</strong>. With the Window Scale Option (in TCP Options), it can be much larger.
+          </div>
+          <div class="field-analogy" style="border-left-color:var(--accent)">
+            <strong>🪣 Analogy:</strong> Imagine filling a bucket with a hose. The Window Size is the <em>size of the bucket</em>. If you pour in more water than the bucket can hold, it overflows (data is lost). The receiver signals its bucket size so the sender knows not to pour more than it can handle.
+          </div>
+          <div class="field-example">
+            <span class="label">Flow Control in Action</span>
+            Receiver's buffer has 8192 bytes of free space<br />
+            → Receiver puts Window Size = 8192 in the ACK<br />
+            → Sender sends at most 8192 bytes before waiting<br />
+            → After ACK, receiver updates the window value<br />
+            → If buffer fills up: Window Size = 0 (stop sending!)
+          </div>
+        </div>
+      </div>
+
+      <!-- 09 Checksum -->
+      <div class="field-card" id="field-9">
+        <div class="field-header" onclick="toggleField(this)">
+          <div class="field-number" style="background:var(--green);color:#000">09</div>
+          <div class="field-name" style="color:var(--green)">Checksum</div>
+          <div class="field-bits">16 bits</div>
+          <div class="field-chevron">▼</div>
+        </div>
+        <div class="field-body">
+          <div class="field-desc">
+            The <strong>Checksum</strong> provides <em>error detection</em>. The sender computes a mathematical value based on both the TCP header and the data, then stores it here. The receiver performs the same calculation and compares the result.
+            <br /><br />
+            If the values <strong>match</strong> → segment is valid and accepted. If they <strong>don't match</strong> → the segment was corrupted during transmission and is silently discarded. TCP will then retransmit the lost segment.
+          </div>
+          <div class="field-analogy" style="border-left-color:var(--green)">
+            <strong>🧮 Analogy:</strong> When a shopkeeper counts items before packing, and the delivery person counts them again on arrival — if the counts don't match, something was lost or added. The Checksum is that count — a mathematical fingerprint to detect tampering or corruption.
+          </div>
+          <div class="field-example">
+            <span class="label">Error Detection Process</span>
+            Sender: calculates checksum → stores in header → sends<br />
+            Receiver: recalculates checksum from received data<br />
+            If result matches header value  → ✓ Valid, accept it<br />
+            If result differs from header   → ✗ Corrupted, discard!<br />
+            TCP then detects missing ACK and retransmits
+          </div>
+        </div>
+      </div>
+
+      <!-- 10 Urgent Pointer -->
+      <div class="field-card" id="field-10">
+        <div class="field-header" onclick="toggleField(this)">
+          <div class="field-number" style="background:var(--yellow);color:#000">10</div>
+          <div class="field-name" style="color:var(--yellow)">Urgent Pointer</div>
+          <div class="field-bits">16 bits</div>
+          <div class="field-chevron">▼</div>
+        </div>
+        <div class="field-body">
+          <div class="field-desc">
+            The <strong>Urgent Pointer</strong> is only active when the <strong>URG flag is set to 1</strong>. It points to the last byte of "urgent data" within this segment, telling the receiver: <em>"Read this part first — it's urgent! The rest can wait."</em>
+            <br /><br />
+            Urgent data is processed immediately, bypassing the normal input buffer. This field is rarely used in modern applications but was designed for time-sensitive commands like remote keyboard interrupts in older terminal protocols.
+          </div>
+          <div class="field-analogy" style="border-left-color:var(--yellow)">
+            <strong>🚨 Analogy:</strong> Imagine sending a package with a sticky note: <em>"URGENT: Open the first 3 items right away, the rest can wait."</em> The Urgent Pointer is that sticky note — it marks exactly where the urgent portion ends within the data.
+          </div>
+          <div class="field-example">
+            <span class="label">How it behaves</span>
+            URG flag = 0 → Urgent Pointer is completely ignored<br />
+            URG flag = 1 → Urgent Pointer becomes active<br />
+            Value = offset from Sequence Number to last urgent byte<br />
+            Application reads urgent bytes first, then normal data
+          </div>
+        </div>
+      </div>
+
+      <!-- 11 Options + Padding -->
+      <div class="field-card" id="field-11">
+        <div class="field-header" onclick="toggleField(this)">
+          <div class="field-number" style="background:var(--muted)">11</div>
+          <div class="field-name" style="color:var(--muted)">Options + Padding</div>
+          <div class="field-bits">0–320 bits</div>
+          <div class="field-chevron">▼</div>
+        </div>
+        <div class="field-body">
+          <div class="field-desc">
+            The <strong>Options</strong> field is optional and provides extra capabilities beyond what the fixed header fields offer. Each option has a specific format and function. The total TCP header (including options) can be at most <strong>60 bytes</strong>.
+            <br /><br />
+            <strong>Padding</strong> consists of zero-bytes added after the options to make sure the TCP header ends on a <em>32-bit boundary</em> (because the Data Offset field counts in groups of 4 bytes).
+          </div>
+          <div class="field-analogy" style="border-left-color:var(--muted)">
+            <strong>🎒 Analogy:</strong> The Options field is like the <em>extra pockets</em> on a backpack — you don't always need them, but they're there for specific situations when you need to carry something beyond the basics. Padding is like stuffing in some tissue paper to fill the gap perfectly.
+          </div>
+          <div class="field-example">
+            <span class="label">Important TCP Options You Should Know</span>
+            MSS (Max Segment Size)   → largest allowed segment in bytes<br />
+            Window Scale             → extends window beyond 65,535 bytes<br />
+            SACK (Selective ACK)     → smarter re-transmission targeting<br />
+            Timestamps               → measures round-trip time precisely<br />
+            No-Operation (NOP)       → padding / alignment byte<br />
+            End of Option List (EOL) → signals that options are finished
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /fields-grid -->
+  </div>
+</section>
+
+<!-- QUIZ -->
+<section id="quiz">
+  <div class="container">
+    <div class="section-label">Chapter 04</div>
+    <h2 class="section-title">Test Your Knowledge</h2>
+    <div class="quiz-section">
+      <div id="quizContainer"></div>
+      <div class="quiz-score" id="quizScore"></div>
+      <button class="quiz-reset" id="quizReset" style="display:none" onclick="resetQuiz()">↺ Try Again</button>
+    </div>
+  </div>
+</section>
+
+<!-- SUMMARY -->
+<section id="summary">
+  <div class="container">
+    <div class="section-label">Chapter 05</div>
+    <h2 class="section-title">Quick Reference Summary</h2>
+    <div class="intro-card" style="padding:0;overflow:hidden;">
+      <table class="summary-table">
+        <tr><th>#</th><th>Field</th><th>Size</th><th>Purpose in One Line</th></tr>
+        <tr><td>01</td><td><span class="dot" style="background:var(--accent)"></span>Source Port</td><td>16 bits</td><td>Which app on the sender is sending</td></tr>
+        <tr><td>02</td><td><span class="dot" style="background:var(--accent2)"></span>Destination Port</td><td>16 bits</td><td>Which app on the receiver should get the data</td></tr>
+        <tr><td>03</td><td><span class="dot" style="background:var(--green)"></span>Sequence Number</td><td>32 bits</td><td>Position of first data byte → enables ordering</td></tr>
+        <tr><td>04</td><td><span class="dot" style="background:var(--yellow)"></span>Acknowledgment Number</td><td>32 bits</td><td>Next byte expected → confirms receipt</td></tr>
+        <tr><td>05</td><td><span class="dot" style="background:var(--accent3)"></span>Data Offset</td><td>4 bits</td><td>How long is the header? (where does data start?)</td></tr>
+        <tr><td>06</td><td><span class="dot" style="background:var(--muted)"></span>Reserved</td><td>3 bits</td><td>Always 0 — reserved for future use</td></tr>
+        <tr><td>07</td><td><span class="dot" style="background:var(--red)"></span>Control Flags</td><td>9 bits</td><td>SYN, ACK, FIN, RST, PSH, URG — connection control</td></tr>
+        <tr><td>08</td><td><span class="dot" style="background:var(--accent)"></span>Window Size</td><td>16 bits</td><td>How much data the receiver can accept now</td></tr>
+        <tr><td>09</td><td><span class="dot" style="background:var(--green)"></span>Checksum</td><td>16 bits</td><td>Error detection — catches corrupted data</td></tr>
+        <tr><td>10</td><td><span class="dot" style="background:var(--yellow)"></span>Urgent Pointer</td><td>16 bits</td><td>End of urgent data (only when URG flag = 1)</td></tr>
+        <tr><td>11</td><td><span class="dot" style="background:var(--muted)"></span>Options + Padding</td><td>0–320 bits</td><td>Extra features: MSS, Window Scale, SACK, Timestamps</td></tr>
+      </table>
+    </div>
+    <div style="margin-top:2rem;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1.5rem 2rem;">
+      <div class="section-label" style="margin-bottom:0.5rem">Key Takeaway for Exams</div>
+      <p style="color:var(--muted);">
+        The TCP header is always at least <strong style="color:var(--text)">20 bytes (160 bits)</strong> long when no options are present. It contains everything needed to deliver data <strong style="color:var(--text)">reliably, in correct order, and without errors</strong>. The most critical fields to remember are <strong style="color:var(--accent)">Source Port, Destination Port, Sequence Number, Acknowledgment Number, Flags, Window Size,</strong> and <strong style="color:var(--accent)">Checksum</strong>.
+      </p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  TCP Header Fields — Student Study Guide &nbsp;|&nbsp; Computer Networks &nbsp;|&nbsp; All fields explained simply
+</footer>
+
+<script>
+  // Progress bar
+  window.addEventListener('scroll', () => {
+    const t = document.documentElement.scrollTop;
+    const h = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+    document.getElementById('progressBar').style.width = (t / h * 100) + '%';
+  });
+
+  // Toggle field cards
+  function toggleField(header) {
+    header.parentElement.classList.toggle('expanded');
+  }
+
+  // Diagram row → scroll & open field
+  document.querySelectorAll('.packet-row').forEach(row => {
+    row.addEventListener('click', () => {
+      const el = document.getElementById(row.dataset.target);
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (!el.classList.contains('expanded')) el.querySelector('.field-header').click();
+      el.style.outline = '2px solid var(--accent)';
+      el.style.outlineOffset = '2px';
+      setTimeout(() => { el.style.outline = ''; el.style.outlineOffset = ''; }, 1500);
+    });
+  });
+
+  // Scroll-reveal for field cards
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        setTimeout(() => entry.target.classList.add('visible'), 80);
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.08 });
+  document.querySelectorAll('.field-card').forEach(c => observer.observe(c));
+
+  // Quiz data
+  const questions = [
+    {
+      q: "What is the size of the Source Port field in the TCP header?",
+      opts: ["8 bits", "16 bits", "32 bits", "4 bits"],
+      ans: 1,
+      exp: "The Source Port field is 16 bits, allowing port numbers from 0 to 65,535."
+    },
+    {
+      q: "Which TCP flag is used to initiate (start) a new connection?",
+      opts: ["FIN", "ACK", "SYN", "RST"],
+      ans: 2,
+      exp: "SYN (Synchronize) is used to start a TCP connection in the 3-way handshake."
+    },
+    {
+      q: "What is the minimum size of the TCP header (without options)?",
+      opts: ["10 bytes", "16 bytes", "20 bytes", "32 bytes"],
+      ans: 2,
+      exp: "The minimum TCP header is 20 bytes (160 bits) — 5 × 32-bit words."
+    },
+    {
+      q: "What does the Window Size field control?",
+      opts: ["Error detection", "Flow control", "Connection setup", "Port assignment"],
+      ans: 1,
+      exp: "Window Size implements flow control — telling the sender how much data the receiver can accept at once."
+    },
+    {
+      q: "Which field detects if data was corrupted during transmission?",
+      opts: ["Sequence Number", "Urgent Pointer", "Checksum", "Data Offset"],
+      ans: 2,
+      exp: "The Checksum detects data corruption. If it doesn't match on arrival, the segment is discarded."
+    },
+    {
+      q: "What does the Acknowledgment Number tell the sender?",
+      opts: ["The size of data received", "The next byte the receiver expects", "The port to use", "How many segments were lost"],
+      ans: 1,
+      exp: "ACK Number says 'I received everything up to X — send byte X+1 next.'"
+    },
+    {
+      q: "What does the Data Offset field indicate?",
+      opts: ["Total packet size", "How much data was sent", "The length of the TCP header", "The urgency level"],
+      ans: 2,
+      exp: "Data Offset (Header Length) tells the receiver how long the TCP header is, so it knows where data begins."
+    },
+    {
+      q: "Which flag is set to gracefully terminate (end) a TCP connection?",
+      opts: ["RST", "SYN", "FIN", "PSH"],
+      ans: 2,
+      exp: "FIN (Finish) is used to gracefully close a TCP connection when data transfer is complete."
+    }
+  ];
+
+  let submitted = new Array(questions.length).fill(false);
+  let answers   = new Array(questions.length).fill(null);
+
+  function buildQuiz() {
+    const c = document.getElementById('quizContainer');
+    c.innerHTML = '';
+    questions.forEach((q, i) => {
+      const d = document.createElement('div');
+      d.className = 'quiz-question';
+      d.innerHTML = `
+        <div class="quiz-q"><span>Question ${i+1} of ${questions.length}</span>${q.q}</div>
+        <div class="quiz-options">
+          ${q.opts.map((o,j) => `<button class="quiz-option" onclick="pick(${i},${j},this)">${o}</button>`).join('')}
+        </div>
+        <div class="quiz-feedback" id="fb-${i}"></div>
+      `;
+      c.appendChild(d);
+    });
+  }
+
+  function pick(qi, oi, btn) {
+    if (submitted[qi]) return;
+    submitted[qi] = true;
+    answers[qi] = oi;
+    const q = questions[qi];
+    btn.parentElement.querySelectorAll('.quiz-option').forEach((b,j) => {
+      b.disabled = true;
+      if (j === q.ans) b.classList.add('correct');
+      else if (j === oi) b.classList.add('wrong');
+    });
+    const fb = document.getElementById(`fb-${qi}`);
+    if (oi === q.ans) { fb.textContent = '✓ Correct! ' + q.exp; fb.style.color = 'var(--green)'; }
+    else              { fb.textContent = '✗ Not quite. ' + q.exp; fb.style.color = 'var(--red)'; }
+    if (submitted.every(Boolean)) showScore();
+  }
+
+  function showScore() {
+    const score = answers.filter((a,i) => a === questions[i].ans).length;
+    const pct = Math.round(score / questions.length * 100);
+    const msg = pct === 100 ? '🏆 Perfect!' : pct >= 75 ? '🎉 Great job!' : pct >= 50 ? '👍 Good effort!' : '📚 Keep studying!';
+    const el = document.getElementById('quizScore');
+    el.innerHTML = `<span style="color:var(--accent)">${score}/${questions.length}</span> &nbsp; ${pct}% &nbsp; <span style="color:var(--muted);font-size:1rem">${msg}</span>`;
+    el.style.display = 'block';
+    document.getElementById('quizReset').style.display = 'block';
+  }
+
+  function resetQuiz() {
+    submitted = new Array(questions.length).fill(false);
+    answers   = new Array(questions.length).fill(null);
+    document.getElementById('quizScore').style.display = 'none';
+    document.getElementById('quizReset').style.display = 'none';
+    buildQuiz();
+  }
+
+  buildQuiz();
+</script>
+</body>
+</html>
